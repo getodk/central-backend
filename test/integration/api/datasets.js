@@ -4628,7 +4628,6 @@ describe('datasets and entities', () => {
           // dataset "people" (same as first)
           await alice.post('/v1/projects/1/forms')
             .send(testData.forms.simpleEntity
-              .replace('dataset="people"', 'dataset="people"')
               .replace(/simpleEntity/g, 'simpleEntity3'))
             .set('Content-Type', 'application/xml')
             .expect(200);
