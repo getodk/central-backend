@@ -1,5 +1,8 @@
 name: OIDC integration tests
 
+permissions:
+  contents: read
+
 on:
   push:
   pull_request:
