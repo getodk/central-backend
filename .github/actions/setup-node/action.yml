@@ -1,0 +1,19 @@
+name: Set up Node and npm
+description: Set up Node and npm using versions from package.json
+
+runs:
+  using: composite
+  steps:
+    - name: Set node version
+      uses: actions/setup-node@v6
+      with:
+        node-version-file: package.json
+        cache: 'npm'
+
+    - name: Set npm version
+      shell: bash
+      run: |
+        NPM_VERSION=$(node -p "require('./package.json').volta.npm")
+        if [ "$(npm --version)" != "$NPM_VERSION" ]; then
+          npm install -g "npm@$NPM_VERSION"
+        fi
