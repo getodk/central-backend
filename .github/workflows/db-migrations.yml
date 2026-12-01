@@ -1,5 +1,8 @@
 name: Database Migrations
 
+permissions:
+  contents: read
+
 on:
   pull_request:
     paths:
