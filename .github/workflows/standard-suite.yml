@@ -12,15 +12,14 @@ jobs:
       fail-fast: false
       matrix:
         postgres-version:
-          - "18.4"
+          - "18.7"
     steps:
     - uses: actions/checkout@v6
     - uses: ./.github/actions/relegate-azure-mirrors
-    - name: Set node version
-      uses: actions/setup-node@v6
-      with:
-        node-version-file: package.json
-        cache: 'npm'
+
+    - name: Set up Node and npm
+      uses: ./.github/actions/setup-node
+
     - run: make check-for-large-files
     - run: npm ci --no-audit
     - run: make api-docs-lint

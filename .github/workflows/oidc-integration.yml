@@ -16,11 +16,10 @@ jobs:
     steps:
     - uses: actions/checkout@v6
     - uses: ./.github/actions/relegate-azure-mirrors
-    - name: Set node version
-      uses: actions/setup-node@v6
-      with:
-        node-version-file: package.json
-        cache: 'npm'
+
+    - name: Set up Node and npm
+      uses: ./.github/actions/setup-node
+
     - run: npm ci --no-audit
     - run: FAKE_OIDC_ROOT_URL=http://localhost:9898 make fake-oidc-server-ci > fake-oidc-server.log &
     - run: make run-docker-postgres
