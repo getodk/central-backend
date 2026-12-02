@@ -28,10 +28,10 @@ jobs:
     - run: sudo apt-get remove --purge man-db
 
     - uses: actions/checkout@v6
-    - uses: ./.github/actions/relegate-azure-mirrors
+    - uses: $/.github/actions/relegate-azure-mirrors
  
     - name: Set up Node and npm
-      uses: ./.github/actions/setup-node
+      uses: $/.github/actions/setup-node
 
     - run: npm ci --no-audit
     - run: make run-docker-postgres
