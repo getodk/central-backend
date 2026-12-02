@@ -1853,6 +1853,464 @@ describe('api: /forms/:id/submissions', () => {
     }));
   });
 
+  describe('bulk-delete POST', () => {
+    it('should return notfound if the form does not exist', testService(async (service) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.post('/v1/projects/1/forms/nonexistent/submissions/bulk-delete')
+        .send({ instanceIds: ['one'] })
+        .expect(404);
+    }));
+
+    it('should reject if the user cannot delete', testService(async (service) => {
+      const asAlice = await service.login('alice');
+      const asChelsea = await service.login('chelsea');
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asChelsea.post('/v1/projects/1/forms/simple/submissions/bulk-delete')
+        .send({ instanceIds: ['one'] })
+        .expect(403);
+    }));
+
+    it('should return ok even if provided submissions do not exist', testService(async (service) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-delete')
+        .send({ instanceIds: ['nonexistent'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(0);
+        });
+    }));
+
+    it('should delete submissions with the given instanceIds', testService(async (service, container) => {
+      const asAlice = await service.login('alice');
+
+      // Create submissions
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.two)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.three)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      // Bulk delete two of them
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-delete')
+        .send({ instanceIds: ['one', 'two'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(2);
+        });
+
+      // Verify deleted submissions are not accessible
+      await asAlice.get('/v1/projects/1/forms/simple/submissions/one')
+        .expect(404);
+
+      await asAlice.get('/v1/projects/1/forms/simple/submissions/two')
+        .expect(404);
+
+      // Verify the third submission is still accessible
+      await asAlice.get('/v1/projects/1/forms/simple/submissions/three')
+        .expect(200);
+
+      // Verify audit log
+      await container.Audits.getLatestByAction('submission.bulk.delete')
+        .then(o => o.get())
+        .then(audit => {
+          audit.acteeId.should.not.be.null();
+          audit.details.instanceIds.should.eql(['one', 'two']);
+        });
+    }));
+
+    it('should return count 0 if submissions are already deleted', testService(async (service) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.two)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      // First delete
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-delete')
+        .send({ instanceIds: ['one', 'two'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(2);
+        });
+
+      // Second delete of the same submissions
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-delete')
+        .send({ instanceIds: ['one', 'two'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(0);
+        });
+    }));
+
+    it('should log submission.delete when only one instanceId is provided', testService(async (service, container) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-delete')
+        .send({ instanceIds: ['one'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(1);
+        });
+
+      await container.Audits.getLatestByAction('submission.delete')
+        .then(o => o.get())
+        .then(audit => {
+          audit.acteeId.should.not.be.null();
+          audit.details.instanceId.should.equal('one');
+        });
+    }));
+
+    it('should not delete submissions that belong to a different form', testService(async (service) => {
+      const asAlice = await service.login('alice');
+
+      // Create submission in simple form
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      // Create simple2 form and submission
+      await asAlice.post('/v1/projects/1/forms?publish=true')
+        .send(testData.forms.simple2)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.post('/v1/projects/1/forms/simple2/submissions')
+        .send(testData.instances.simple2.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      // Try to delete simple form's submission using simple2 form's endpoint
+      await asAlice.post('/v1/projects/1/forms/simple2/submissions/bulk-delete')
+        .send({ instanceIds: ['one'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(0);
+        });
+
+      // Verify simple form's submission is still there
+      await asAlice.get('/v1/projects/1/forms/simple/submissions/one')
+        .expect(200);
+    }));
+
+    it('should handle mixed valid and nonexistent instanceIds', testService(async (service) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-delete')
+        .send({ instanceIds: ['one', 'nonexistent'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(1);
+        });
+    }));
+
+    it('should not delete draft submissions', testService(async (service) => {
+      const asAlice = await service.login('alice');
+
+      // Create a published submission
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      // Create a draft and draft submission
+      await asAlice.post('/v1/projects/1/forms/simple/draft');
+
+      await asAlice.post('/v1/projects/1/forms/simple/draft/submissions')
+        .send(testData.instances.simple.two)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      // Try to delete both using bulk-delete
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-delete')
+        .send({ instanceIds: ['one', 'two'] })
+        .expect(200)
+        .then(({ body }) => {
+          // Only the published submission should be deleted
+          body.count.should.equal(1);
+        });
+
+      // Verify draft submission is still there
+      await asAlice.get('/v1/projects/1/forms/simple/draft/submissions/two')
+        .expect(200);
+    }));
+  });
+
+  describe('bulk-restore POST', () => {
+    it('should return notfound if the form does not exist', testService(async (service) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.post('/v1/projects/1/forms/nonexistent/submissions/bulk-restore')
+        .send({ instanceIds: ['one'] })
+        .expect(404);
+    }));
+
+    it('should reject if the user cannot restore', testService(async (service) => {
+      const asAlice = await service.login('alice');
+      const asChelsea = await service.login('chelsea');
+
+      // Create and delete a submission
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.delete('/v1/projects/1/forms/simple/submissions/one')
+        .expect(200);
+
+      await asChelsea.post('/v1/projects/1/forms/simple/submissions/bulk-restore')
+        .send({ instanceIds: ['one'] })
+        .expect(403);
+    }));
+
+    it('should return ok even if provided submissions do not exist', testService(async (service) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-restore')
+        .send({ instanceIds: ['nonexistent'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(0);
+        });
+    }));
+
+    it('should restore submissions with the given instanceIds', testService(async (service, container) => {
+      const asAlice = await service.login('alice');
+
+      // Create submissions
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.two)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.three)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      // Delete all three
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-delete')
+        .send({ instanceIds: ['one', 'two', 'three'] })
+        .expect(200);
+
+      // Bulk restore two of them
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-restore')
+        .send({ instanceIds: ['one', 'two'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(2);
+        });
+
+      // Verify restored submissions are accessible
+      await asAlice.get('/v1/projects/1/forms/simple/submissions/one')
+        .expect(200);
+
+      await asAlice.get('/v1/projects/1/forms/simple/submissions/two')
+        .expect(200);
+
+      // Verify the third submission is still deleted
+      await asAlice.get('/v1/projects/1/forms/simple/submissions/three')
+        .expect(404);
+
+      // Verify audit log
+      await container.Audits.getLatestByAction('submission.bulk.restore')
+        .then(o => o.get())
+        .then(audit => {
+          audit.acteeId.should.not.be.null();
+          audit.details.instanceIds.should.eql(['one', 'two']);
+        });
+    }));
+
+    it('should return count 0 if submissions are not deleted', testService(async (service) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.two)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      // Try to restore without deleting first
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-restore')
+        .send({ instanceIds: ['one', 'two'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(0);
+        });
+    }));
+
+    it('should log submission.restore when only one instanceId is provided', testService(async (service, container) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.delete('/v1/projects/1/forms/simple/submissions/one')
+        .expect(200);
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-restore')
+        .send({ instanceIds: ['one'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(1);
+        });
+
+      await container.Audits.getLatestByAction('submission.restore')
+        .then(o => o.get())
+        .then(audit => {
+          audit.acteeId.should.not.be.null();
+          audit.details.instanceId.should.equal('one');
+        });
+    }));
+
+    it('should not restore submissions that belong to a different form', testService(async (service) => {
+      const asAlice = await service.login('alice');
+
+      // Create submission in simple form
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      // Delete it
+      await asAlice.delete('/v1/projects/1/forms/simple/submissions/one')
+        .expect(200);
+
+      // Create simple2 form
+      await asAlice.post('/v1/projects/1/forms?publish=true')
+        .send(testData.forms.simple2)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      // Try to restore simple form's submission using simple2 form's endpoint
+      await asAlice.post('/v1/projects/1/forms/simple2/submissions/bulk-restore')
+        .send({ instanceIds: ['one'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(0);
+        });
+
+      // Verify simple form's submission is still deleted
+      await asAlice.get('/v1/projects/1/forms/simple/submissions/one')
+        .expect(404);
+    }));
+
+    it('should handle mixed valid and nonexistent instanceIds', testService(async (service) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.delete('/v1/projects/1/forms/simple/submissions/one')
+        .expect(200);
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-restore')
+        .send({ instanceIds: ['one', 'nonexistent'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(1);
+        });
+    }));
+
+    it('should handle delete and restore cycle correctly', testService(async (service) => {
+      const asAlice = await service.login('alice');
+
+      // Create submissions
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.one)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      await asAlice.post('/v1/projects/1/forms/simple/submissions')
+        .send(testData.instances.simple.two)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      // Delete both
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-delete')
+        .send({ instanceIds: ['one', 'two'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(2);
+        });
+
+      // Restore both
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-restore')
+        .send({ instanceIds: ['one', 'two'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(2);
+        });
+
+      // Verify both are accessible
+      await asAlice.get('/v1/projects/1/forms/simple/submissions/one')
+        .expect(200);
+
+      await asAlice.get('/v1/projects/1/forms/simple/submissions/two')
+        .expect(200);
+
+      // Delete again
+      await asAlice.post('/v1/projects/1/forms/simple/submissions/bulk-delete')
+        .send({ instanceIds: ['one', 'two'] })
+        .expect(200)
+        .then(({ body }) => {
+          body.count.should.equal(2);
+        });
+
+      // Verify both are deleted
+      await asAlice.get('/v1/projects/1/forms/simple/submissions/one')
+        .expect(404);
+
+      await asAlice.get('/v1/projects/1/forms/simple/submissions/two')
+        .expect(404);
+    }));
+  });
+
   describe('.csv.zip GET', () => {
     // NOTE: tests related to decryption of .csv.zip export are located in test/integration/other/encryption.js
 
