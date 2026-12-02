@@ -22,6 +22,8 @@ jobs:
             major: 18
     steps:
     - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
     - uses: $/.github/actions/relegate-azure-mirrors
 
     - name: Set up Node and npm

@@ -18,6 +18,8 @@ jobs:
           - "18"
     steps:
     - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
     - uses: $/.github/actions/relegate-azure-mirrors
     - run: make fake-s3-server-persistent
 
