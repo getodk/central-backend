@@ -1,5 +1,8 @@
 name: Standard E2E Tests
 
+permissions:
+  contents: read
+
 on:
   push:
   pull_request:
@@ -19,12 +22,13 @@ jobs:
             major: 18
     steps:
     - uses: actions/checkout@v6
-    - uses: ./.github/actions/relegate-azure-mirrors
-    - name: Set node version
-      uses: actions/setup-node@v6
       with:
-        node-version-file: package.json
-        cache: 'npm'
+        persist-credentials: false
+    - uses: $/.github/actions/relegate-azure-mirrors
+
+    - name: Set up Node and npm
+      uses: $/.github/actions/setup-node
+
     - run: npm ci --no-audit
     - run: make run-docker-postgres
       env:
@@ -34,7 +38,7 @@ jobs:
       timeout-minutes: 10
       run: ./test/e2e/standard/run-tests.sh
 
-    - uses: ./.github/actions/install-postgres-client
+    - uses: $/.github/actions/install-postgres-client
       with:
         postgres-version: ${{ matrix.postgres-version.major }}
     - name: Grant postgres superuser role

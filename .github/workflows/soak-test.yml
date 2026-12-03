@@ -1,8 +1,11 @@
 name: Soak Test
 
+permissions:
+  contents: read
+
 on:
   push:
-    branches: master
+    branches: [master]
 
 jobs:
   soak-test:
@@ -15,12 +18,13 @@ jobs:
           - "18"
     steps:
     - uses: actions/checkout@v6
-    - uses: ./.github/actions/relegate-azure-mirrors
-    - name: Set node version
-      uses: actions/setup-node@v6
       with:
-        node-version-file: package.json
-        cache: 'npm'
+        persist-credentials: false
+    - uses: $/.github/actions/relegate-azure-mirrors
+
+    - name: Set up Node and npm
+      uses: $/.github/actions/setup-node
+
     - run: npm ci --no-audit
     - run: make run-docker-postgres
       env:
