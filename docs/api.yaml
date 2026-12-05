@@ -9218,17 +9218,35 @@ paths:
           }
         `
 
-        The value type of all properties is `string`.
+        ### Bulk creation and updates
 
-        For creating **multiple Entities** in bulk, the request body takes an array `entities` containing a list of Entity objects as described above. The bulk entity version also takes a `source` property with a required `name` field and optional `size`, for example to capture the filename and size of a bulk upload source.
+        To create Entities in bulk, include Entity objects in an `entities` array. Each Entity must have a non-blank `label`.
 
-        `
-          {
-            "entities": [...], "source": {"name": "file.csv", "size": 100}
-          }
-        `
+        To update Entities in bulk, include update objects in an `updates` array. Each update must include the `uuid` of an existing, non-deleted Entity in this Dataset. Include only the data properties you want to change; omitted properties and an omitted label remain unchanged. To unset a property, set it to an empty string. You cannot set the label to an empty string.
 
-        You can provide header `X-Action-Notes` to store the metadata about the request. The metadata can be retrieved using [Entity Audit Log](/central-api-entity-management/#entity-audit-log)
+        A bulk request can include either `entities`, `updates` or both. Each UUID can appear only once per request, across both `entities` and `updates`.
+
+        The entire bulk operation is transactional: if any create or update fails, none of its changes are saved. A successful bulk request produces one `entity.bulk.upsert` audit event.
+
+        The `source` object is required for bulk requests and must include a `name`; it may also include a numeric `size` (for example, the size of the CSV file).
+
+        A bulk request has this structure:
+
+        ```
+        {
+          "entities": [...],
+          "updates": [...],
+          "source": { "name": "file.csv" }
+        }
+        ```
+
+        Bulk updates do not check a base version or resolve conflicts. To update a single Entity with a base version or resolve a conflict, use [Updating an Entity](/central-api-entity-management/#updating-an-entity).
+
+        You can provide the `X-Action-Notes` header to store metadata about the request. This metadata can be retrieved using [Entity Audit Log](/central-api-entity-management/#entity-audit-log).
+
+        ### Creating a single Entity
+
+        To create a single Entity, send the object shown above as the request body, not in an `entities` array.
       operationId: createEntity
       parameters:
       - name: projectId
