@@ -13309,7 +13309,7 @@ components:
       properties:
         dataset:
           type: boolean
-          description: `true` for linking Dataset and `false` for unlinking Dataset.
+          description: Use `true` to link the Dataset and `false` to unlink it.
           example: true
     PublicLink:
       allOf:
