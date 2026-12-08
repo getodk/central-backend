@@ -1,5 +1,8 @@
 name: Full Standard Test Suite
 
+permissions:
+  contents: read
+
 on:
   push:
   pull_request:
@@ -7,20 +10,21 @@ on:
 jobs:
   standard-tests:
     timeout-minutes: 20
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         postgres-version:
-          - "14.23"
-          - "18"
+          - "18.7"
     steps:
     - uses: actions/checkout@v6
-    - name: Set node version
-      uses: actions/setup-node@v6
       with:
-        node-version-file: package.json
-        cache: 'npm'
+        persist-credentials: false
+    - uses: $/.github/actions/relegate-azure-mirrors
+
+    - name: Set up Node and npm
+      uses: $/.github/actions/setup-node
+
     - run: make check-for-large-files
     - run: npm ci --no-audit
     - run: make api-docs-lint

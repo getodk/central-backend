@@ -1,5 +1,8 @@
 name: Database SSL Checks
 
+permissions:
+  contents: read
+
 on:
   pull_request:
   push:
@@ -7,20 +10,21 @@ on:
 jobs:
   db-ssl-test:
     timeout-minutes: 2
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         postgres-version:
-          - "14.23"
           - "18"
     steps:
     - uses: actions/checkout@v6
-    - name: Set node version
-      uses: actions/setup-node@v6
       with:
-        node-version-file: package.json
-        cache: 'npm'
+        persist-credentials: false
+    - uses: $/.github/actions/relegate-azure-mirrors
+
+    - name: Set up Node and npm
+      uses: $/.github/actions/setup-node
+
     - run: npm ci --no-audit
     - run: make run-docker-postgres-ssl
       env:

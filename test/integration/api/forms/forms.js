@@ -5,12 +5,13 @@ const config = require('config');
 // eslint-disable-next-line import/no-extraneous-dependencies
 const superagent = require('superagent');
 const { DateTime } = require('luxon');
-const { testService } = require('../../setup');
+const { testService, testServiceFullTrx } = require('../../setup');
 const testData = require('../../../data/xml');
 const { publishWithNote } = require('../../../util/scenarios');
 const { Form } = require(appRoot + '/lib/model/frames');
 const { exhaust } = require(appRoot + '/lib/worker/worker');
 const { omit } = require(appRoot + '/lib/util/util');
+const formsQuery = require(appRoot + '/lib/model/query/forms');
 
 describe('api: /projects/:id/forms (create, read, update)', () => {
 
@@ -91,6 +92,7 @@ describe('api: /projects/:id/forms (create, read, update)', () => {
             body.name.should.equal('Simple 2');
             body.version.should.equal('2.1');
             body.hash.should.equal('07ed8a51cc3f6472b7dfdc14c2005861');
+            body.autosaveEnabled.should.equal(true);
           }))));
 
     it('should decode html entities in the value of form version - getodk/central#1470', testService((service) =>
@@ -358,6 +360,20 @@ describe('api: /projects/:id/forms (create, read, update)', () => {
               .then(({ body }) => {
                 body.map((a) => a.action).should.eql(['form.update.publish', 'form.create']);
               }))))));
+
+    it('should disable autosave for encrypted forms', testService((service) =>
+      service.login('alice', (asAlice) =>
+        asAlice.post('/v1/projects/1/forms')
+          .send(testData.forms.encrypted)
+          .set('Content-Type', 'application/xml')
+          .expect(200)
+          .then(({ body }) => {
+            body.should.be.a.Form();
+            body.name.should.equal('Encrypted');
+            body.version.should.equal('working3');
+            body.hash.should.equal('b614f5d46f64eb33e0ef02d71c72907b');
+            body.autosaveEnabled.should.equal(false);
+          }))));
 
     describe('Enketo ID for draft', () => {
       it('should request an enketoId', testService(async (service, { env }) => {
@@ -714,6 +730,44 @@ describe('api: /projects/:id/forms (create, read, update)', () => {
         .send(readFileSync(appRoot + '/test/data/simple.xlsx'))
         .set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         .expect(200);
+    }));
+
+
+    it('should not allow simultaneous publishes of the same draft @slow', testServiceFullTrx(async (service) => {
+      const asAlice = await service.login('alice');
+
+      // Create a new form as a draft
+      await asAlice.post('/v1/projects/1/forms')
+        .send(testData.forms.simple2)
+        .set('Content-Type', 'application/xml')
+        .expect(200);
+
+      // Monkey-patch the getByProjectAndXmlFormId
+      const original = formsQuery.getByProjectAndXmlFormId;
+      formsQuery.getByProjectAndXmlFormId = (...args) => async (queryContainer) => {
+        const result = await original(...args)(queryContainer);
+        await new Promise(resolve => { setTimeout(resolve, 50); });
+        return result;
+      };
+
+      try {
+        // Call the publish API twice simultaneously
+        const [res1, res2] = await Promise.all([
+          asAlice.post('/v1/projects/1/forms/simple2/draft/publish'),
+          asAlice.post('/v1/projects/1/forms/simple2/draft/publish')
+        ]);
+
+        // One should succeed and one should fail with lock error
+        const statuses = [res1.status, res2.status].sort();
+        statuses.should.eql([200, 409]);
+
+        const failedRes = res1.status === 409 ? res1 : res2;
+        failedRes.body.code.should.equal(409.25);
+        failedRes.body.message.should.equal('The resource is being updated by another request.');
+      } finally {
+        // Restore original function
+        formsQuery.getByProjectAndXmlFormId = original;
+      }
     }));
   });
 
@@ -1756,12 +1810,13 @@ describe('api: /projects/:id/forms (create, read, update)', () => {
     it('should update allowed fields', testService((service) =>
       service.login('alice', (asAlice) =>
         asAlice.patch('/v1/projects/1/forms/simple')
-          .send({ state: 'closing', webformsEnabled: true })
+          .send({ state: 'closing', webformsEnabled: true, autosaveEnabled: false })
           .expect(200)
           .then(({ body }) => {
             body.should.be.a.Form();
             body.state.should.equal('closing');
             body.webformsEnabled.should.equal(true);
+            body.autosaveEnabled.should.equal(false);
           })
           .then(() => asAlice.get('/v1/projects/1/forms/simple')
             .expect(200)
@@ -1769,6 +1824,7 @@ describe('api: /projects/:id/forms (create, read, update)', () => {
               body.should.be.a.Form();
               body.state.should.equal('closing');
               body.webformsEnabled.should.equal(true);
+              body.autosaveEnabled.should.equal(false);
             })))));
 
     it('should reject if state is invalid', testService((service) =>

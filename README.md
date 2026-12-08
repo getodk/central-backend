@@ -30,8 +30,8 @@ We provide a full documentation of the API in the standard [OpenAPI](https://www
 
 ## Setting up a development environment
 
-1. Install Node.js 20 (other versions will not work).
-2. Install PostgreSQL 14 (older versions will not work).
+1. Install the Node.js and `npm` versions specified in `package.json` (we recommend using `volta` to manage both automatically).
+2. Install PostgreSQL 18 (older versions are not supported).
 3. Set up the database. This can be done manually (see "Setting up the database manually"), or by running `make run-docker-postgres` if you have Docker installed.
 4. Go to the repository root in a command line (where this README is) and run `make` with no arguments. This will install all npm dependencies and run all necessary migrations on the database; see the [makefile](Makefile) for details.
 
