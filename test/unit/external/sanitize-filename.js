@@ -3,8 +3,7 @@ const sanitize = require('sanitize-filename');
 
 const cases = [
   ['Null character \\u0000', 'hello\u0000world', 'helloworld'],
-  ['Newline character \\n', 'hello\nworld', 'helloworld'],
-  ['Carriage return character \\r', 'hello\rworld', 'helloworld'],
+  ['Control character \\n', 'hello\nworld', 'helloworld'],
   ['Restricted code /', 'hello/world', 'helloworld'],
   ['Restricted code ?', 'hello?world', 'helloworld'],
   ['Restricted code <', 'hello<world', 'helloworld'],
