@@ -64,9 +64,7 @@ describe('api: /config', () => {
 
         [
           'image/jpeg',
-          'image/svg+xml',
-          'text/html',
-          'text/javascript',
+          'image/png',
         ].forEach(mimeType => {
           it(`should not set Content-Disposition: inline for mime type: ${mimeType}`, testService(async (service) => {
             const asAlice = await service.login('alice');
@@ -80,6 +78,21 @@ describe('api: /config', () => {
               .then(({ headers }) => {
                 headers['content-disposition'].should.startWith('attachment');
               });
+          }));
+        });
+
+        [
+          'image/svg+xml',
+          'text/html',
+          'text/javascript',
+        ].forEach(mimeType => {
+          it(`should reject non-image mime type: ${mimeType}`, testService(async (service) => {
+            const asAlice = await service.login('alice');
+
+            await asAlice.post('/v1/config/logo')
+              .set('Content-Type', mimeType)
+              .send('testimage')
+              .expect(400);
           }));
         });
       });
