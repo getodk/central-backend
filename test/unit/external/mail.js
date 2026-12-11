@@ -34,6 +34,7 @@ describe('external/mail', () => {
         {},
 
         // Configuration other than user and pass
+        { user: '', pass: '', foo: 'bar' },
         { foo: 'bar' },
 
         // Unexpected data type
