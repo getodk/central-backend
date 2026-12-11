@@ -2,7 +2,7 @@ const { execSync } = require('node:child_process');
 
 const should = require('should');
 
-describe.only('lib/bin/s3', () => {
+describe('lib/bin/s3', () => {
   const commands = [
     'count-blobs failed',
     'count-blobs pending',
