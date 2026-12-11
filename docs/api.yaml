@@ -43,6 +43,10 @@ info:
 
     ## ODK Central v2026.4.1
 
+    **Changed**
+
+    - Removed support for [GET /v1/projects/{projectId}/datasets/{name}/integrity](/central-api-openrosa-endpoints/#openrosa-dataset-integrity-api) endpoint without `id` query parameter to align with the [OpenRosa specification](/openrosa-integrity/#integrity-request).
+    
     **Fixed**:
 
     - Draft Submissions are now excluded from [Submission geodata](/central-api-submission-management/#retrieving-submissions-geodata). ([getodk/central#2406](https://github.com/getodk/central/issues/2406))
@@ -10409,9 +10413,7 @@ paths:
       description: |-
         _(introduced: version 2025.1)_
 
-        This is the fully standards-compliant implementation of the Entities Integrity API as described in [OpenRosa spec proposal: support offline Entities](https://forum.getodk.org/t/openrosa-spec-proposal-support-offline-entities/48052).
-
-        This returns the `deleted` flag of the Entities requested through the `id` query parameter. If no `id` is provided then all Entities are returned.
+        See [OpenRosa specification](/openrosa-integrity/#integrity-request)
       operationId: openrosaCheckDatasetIntegrity
       parameters:
       - name: projectId
@@ -10430,7 +10432,7 @@ paths:
         example: people
       - name: id
         in: query
-        description: The comma-separated UUIDs of the Entities
+        description: The comma-separated UUIDs of the Entities (required)
         required: true
         schema:
           type: string

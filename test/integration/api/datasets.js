@@ -9013,7 +9013,7 @@ describe('datasets and entities', () => {
 
       await asAlice.post(`/v1/projects/1/forms/consumeDatasets/assignments/app-user/${appUser.id}`);
 
-      await service.get(`/v1/key/${appUser.token}/projects/1/datasets/people/integrity`)
+      await service.get(`/v1/key/${appUser.token}/projects/1/datasets/people/integrity?id=12345678-1234-4123-8234-123456789aaa,12345678-1234-4123-8234-123456789abc`)
         .set('X-OpenRosa-Version', '1.0')
         .expect(200)
         .then(async ({ text }) => {
@@ -9051,7 +9051,7 @@ describe('datasets and entities', () => {
       await asAlice.delete('/v1/projects/1/datasets/people/entities/12345678-1234-4123-8234-123456789abc')
         .expect(200);
 
-      await asAlice.get(`/v1/projects/1/datasets/people/integrity`)
+      await asAlice.get(`/v1/projects/1/datasets/people/integrity?id=12345678-1234-4123-8234-123456789aaa,12345678-1234-4123-8234-123456789abc`)
         .set('X-OpenRosa-Version', '1.0')
         .expect(200)
         .then(async ({ text }) => {
@@ -9072,7 +9072,7 @@ describe('datasets and entities', () => {
 
       await Entities.purge(true);
 
-      await asAlice.get(`/v1/projects/1/datasets/people/integrity`)
+      await asAlice.get(`/v1/projects/1/datasets/people/integrity?id=12345678-1234-4123-8234-123456789aaa,12345678-1234-4123-8234-123456789abc`)
         .set('X-OpenRosa-Version', '1.0')
         .expect(200)
         .then(async ({ text }) => {
@@ -9124,6 +9124,60 @@ describe('datasets and entities', () => {
         });
     }));
 
+    it('should return empty response if no id is provided', testEntities(async (service) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.get(`/v1/projects/1/datasets/people/integrity`)
+        .set('X-OpenRosa-Version', '1.0')
+        .expect(200)
+        .then(async ({ text }) => {
+          const result = await xml2js.parseStringPromise(text, { explicitArray: false });
+          result.data.entities.should.not.have.property('entity');
+        });
+    }));
+
+    // We can't really say it is deleted because that will cause Collect to remove it from its end
+    // and what if that entity is not created yet (it's pending submission processing) hence it will
+    // kill the purpose of this API
+    it('should return deleted=false if uuid is not recognized', testEntities(async (service) => {
+      const asAlice = await service.login('alice');
+
+      const unknownUuid = '12345678-1234-4123-8234-123456789fff';
+
+      await asAlice.get(`/v1/projects/1/datasets/people/integrity?id=${unknownUuid}`)
+        .set('X-OpenRosa-Version', '1.0')
+        .expect(200)
+        .then(async ({ text }) => {
+          const result = await xml2js.parseStringPromise(text, { explicitArray: false });
+          const { entity } = result.data.entities;
+          entity.$.id.should.be.eql(unknownUuid);
+          entity.deleted.should.be.eql('false');
+        });
+    }));
+
+    it('should return with correct deleted value even when a given UUID is not recognized', testEntities(async (service) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.delete('/v1/projects/1/datasets/people/entities/12345678-1234-4123-8234-123456789abc')
+        .expect(200);
+
+      const unknownUuid = '12345678-1234-4123-8234-123456789fff';
+
+      await asAlice.get(`/v1/projects/1/datasets/people/integrity?id=12345678-1234-4123-8234-123456789aaa,12345678-1234-4123-8234-123456789abc,${unknownUuid}`)
+        .set('X-OpenRosa-Version', '1.0')
+        .expect(200)
+        .then(async ({ text }) => {
+          const result = await xml2js.parseStringPromise(text, { explicitArray: false });
+          result.data.entities.entity.length.should.be.eql(3);
+          result.data.entities.entity.find(e => e.$.id === '12345678-1234-4123-8234-123456789aaa')
+            .deleted.should.be.eql('false');
+          result.data.entities.entity.find(e => e.$.id === '12345678-1234-4123-8234-123456789abc')
+            .deleted.should.be.eql('true');
+          result.data.entities.entity.find(e => e.$.id === unknownUuid)
+            .deleted.should.be.eql('false');
+        });
+    }));
+
     describe('ownerOnly', () => {
       async function setupOwnerOnlyEntities(asAlice, service, container) {
         await asAlice.post('/v1/projects/1/forms?publish=true')
@@ -9171,7 +9225,7 @@ describe('datasets and entities', () => {
         const asAlice = await service.login('alice');
         const { appUser1, appUser2 } = await setupOwnerOnlyEntities(asAlice, service, container);
 
-        await service.get(`/v1/key/${appUser1.token}/projects/1/datasets/people/integrity`)
+        await service.get(`/v1/key/${appUser1.token}/projects/1/datasets/people/integrity?id=12345678-1234-4123-8234-123456789aaa,12345678-1234-4123-8234-123456789bbb`)
           .set('X-OpenRosa-Version', '1.0')
           .expect(200)
           .then(async ({ text }) => {
@@ -9186,7 +9240,7 @@ describe('datasets and entities', () => {
               .deleted.should.be.eql('true');
           });
 
-        await service.get(`/v1/key/${appUser2.token}/projects/1/datasets/people/integrity`)
+        await service.get(`/v1/key/${appUser2.token}/projects/1/datasets/people/integrity?id=12345678-1234-4123-8234-123456789aaa,12345678-1234-4123-8234-123456789bbb`)
           .set('X-OpenRosa-Version', '1.0')
           .expect(200)
           .then(async ({ text }) => {
@@ -9212,7 +9266,7 @@ describe('datasets and entities', () => {
         await asAlice.post(`/v1/projects/1/assignments/viewer/${chelseaId}`)
           .expect(200);
 
-        await asChelsea.get('/v1/projects/1/datasets/people/integrity')
+        await asChelsea.get('/v1/projects/1/datasets/people/integrity?id=12345678-1234-4123-8234-123456789aaa,12345678-1234-4123-8234-123456789bbb')
           .set('X-OpenRosa-Version', '1.0')
           .expect(200)
           .then(async ({ text }) => {
@@ -9232,7 +9286,7 @@ describe('datasets and entities', () => {
         const asAlice = await service.login('alice');
         const { appUser1, appUser2 } = await setupOwnerOnlyEntities(asAlice, service, container);
 
-        await service.get(`/v1/key/${appUser1.token}/projects/1/datasets/people/integrity`)
+        await service.get(`/v1/key/${appUser1.token}/projects/1/datasets/people/integrity?id=12345678-1234-4123-8234-123456789aaa,12345678-1234-4123-8234-123456789bbb`)
           .set('X-OpenRosa-Version', '1.0')
           .expect(200)
           .then(async ({ text }) => {
@@ -9246,7 +9300,7 @@ describe('datasets and entities', () => {
           .send({ ownerOnly: false })
           .expect(200);
 
-        await service.get(`/v1/key/${appUser1.token}/projects/1/datasets/people/integrity`)
+        await service.get(`/v1/key/${appUser1.token}/projects/1/datasets/people/integrity?id=12345678-1234-4123-8234-123456789aaa,12345678-1234-4123-8234-123456789bbb`)
           .set('X-OpenRosa-Version', '1.0')
           .expect(200)
           .then(async ({ text }) => {
@@ -9256,7 +9310,7 @@ describe('datasets and entities', () => {
             entity.find(e => e.$.id.endsWith('bbb')).deleted.should.be.eql('false');
           });
 
-        await service.get(`/v1/key/${appUser2.token}/projects/1/datasets/people/integrity`)
+        await service.get(`/v1/key/${appUser2.token}/projects/1/datasets/people/integrity?id=12345678-1234-4123-8234-123456789aaa,12345678-1234-4123-8234-123456789bbb`)
           .set('X-OpenRosa-Version', '1.0')
           .expect(200)
           .then(async ({ text }) => {
@@ -9292,7 +9346,7 @@ describe('datasets and entities', () => {
           .send({ properties: { region: 'north' } })
           .expect(200);
 
-        await service.get(`/v1/key/${appUserA.token}/projects/1/datasets/trees/integrity`)
+        await service.get(`/v1/key/${appUserA.token}/projects/1/datasets/trees/integrity?id=${northUuids.join(',')},${southUuids.join(',')}`)
           .set('X-OpenRosa-Version', '1.0')
           .expect(200)
           .then(async ({ text }) => {
@@ -9319,7 +9373,7 @@ describe('datasets and entities', () => {
           .send({ properties: { region: 'north', expertise: 'pine' } })
           .expect(200);
 
-        await service.get(`/v1/key/${appUserA.token}/projects/1/datasets/trees/integrity`)
+        await service.get(`/v1/key/${appUserA.token}/projects/1/datasets/trees/integrity?id=${northUuids.join(',')},${southUuids.join(',')}`)
           .set('X-OpenRosa-Version', '1.0')
           .expect(200)
           .then(async ({ text }) => {
@@ -9339,7 +9393,7 @@ describe('datasets and entities', () => {
           .send({ accessFilter: { type: 'property', rules: [{ datasetProperty: 'species', actorProperty: 'expertise' }] } })
           .expect(200);
 
-        await service.get(`/v1/key/${appUserA.token}/projects/1/datasets/trees/integrity`)
+        await service.get(`/v1/key/${appUserA.token}/projects/1/datasets/trees/integrity?id=${oakUuids.join(',')},${pineUuids.join(',')}`)
           .set('X-OpenRosa-Version', '1.0')
           .expect(200)
           .then(async ({ text }) => {
@@ -9366,7 +9420,9 @@ describe('datasets and entities', () => {
         await asAlice.post(`/v1/projects/1/assignments/viewer/${chelseaId}`)
           .expect(200);
 
-        await asChelsea.get('/v1/projects/1/datasets/trees/integrity')
+        const { northUuids, southUuids } = await getTreeUuids(asAlice);
+
+        await asChelsea.get(`/v1/projects/1/datasets/trees/integrity?id=${northUuids.join(',')},${southUuids.join(',')}`)
           .set('X-OpenRosa-Version', '1.0')
           .expect(200)
           .then(async ({ text }) => {
@@ -9390,7 +9446,7 @@ describe('datasets and entities', () => {
           .send({ properties: { region: 'north' } })
           .expect(200);
 
-        await service.get(`/v1/key/${appUserA.token}/projects/1/datasets/trees/integrity`)
+        await service.get(`/v1/key/${appUserA.token}/projects/1/datasets/trees/integrity?id=${northUuids.join(',')},${southUuids.join(',')}`)
           .set('X-OpenRosa-Version', '1.0')
           .expect(200)
           .then(async ({ text }) => {
@@ -9410,7 +9466,7 @@ describe('datasets and entities', () => {
           .send({ accessFilter: null })
           .expect(200);
 
-        await service.get(`/v1/key/${appUserA.token}/projects/1/datasets/trees/integrity`)
+        await service.get(`/v1/key/${appUserA.token}/projects/1/datasets/trees/integrity?id=${northUuids.join(',')},${southUuids.join(',')}`)
           .set('X-OpenRosa-Version', '1.0')
           .expect(200)
           .then(async ({ text }) => {
