@@ -16,9 +16,10 @@ describe.only('lib/bin/s3', () => {
       ...process.env,
       NODE_CONFIG_ENV: 'default',
       NODE_CONFIG: JSON.stringify({
+        // add config here if required
       }),
     };
-      
+
     commands.forEach(cmd => {
       describe(`s3 ${cmd}`, () => {
         it('should fail with error', () => {
