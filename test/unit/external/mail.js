@@ -43,13 +43,18 @@ describe('external/mail', () => {
         [],
         0,
       ].forEach((auth) => {
-        it(`should not remove an auth object of ${JSON.stringify(auth)}`, () => {
+        it(`should not modify options if auth is: ${JSON.stringify(auth)}`, () => {
           const options = { transportOpts: { auth } };
           normalizeOptions(options).should.eql(options);
         });
       });
 
-      it('should not remove auth object if there are no transportOpts', () => {
+      it('should not modify options if there is no auth property', () => {
+        const options = { transportOpts: { foo: 'bar' } };
+        normalizeOptions(options).should.eql(options);
+      });
+
+      it('should not modify options if there are no transportOpts', () => {
         const options = { foo: 'bar' };
         normalizeOptions(options).should.eql(options);
       });
