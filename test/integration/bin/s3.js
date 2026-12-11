@@ -4,7 +4,7 @@ const should = require('should');
 
 const { testServiceFullTrx } = require('../setup');
 
-describe('lib/bin/s3', () => {
+describe('lib/bin/s3 @slow', () => {
   describe('s3 disabled', () => {
     const commands = [
       'count-blobs failed',
