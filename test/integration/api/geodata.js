@@ -520,6 +520,26 @@ describe('api: submission-geodata', () => {
 
   }));
 
+  // getodk/central#2406
+  it('should exclude draft submissions', testService(async (service) => {
+    const asAlice = await service.login('alice');
+    await asAlice.post('/v1/projects/1/forms?publish=true')
+      .set('Content-Type', 'application/xml')
+      .send(geoTypes)
+      .expect(200);
+    await asAlice.post('/v1/projects/1/forms/geotest/draft')
+      .expect(200);
+    await asAlice.post('/v1/projects/1/forms/geotest/draft/submissions')
+      .set('Content-Type', 'application/xml')
+      .send(makeSubmission({ instanceID: '1' }))
+      .expect(200);
+    await asAlice.get('/v1/projects/1/forms/geotest/submissions.geojson')
+      .expect(200)
+      .then(({ body }) => {
+        body.features.length.should.equal(0);
+      });
+  }));
+
   describe('XML that Postgres cannot parse', () => {
     [
       [

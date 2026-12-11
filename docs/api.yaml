@@ -41,6 +41,12 @@ info:
 
     Here major and breaking changes to the API are listed by version.
 
+    ## ODK Central v2026.4.1
+
+    **Fixed**:
+
+    - Draft Submissions are now excluded from [Submission geodata](/central-api-submission-management/#retrieving-submissions-geodata). ([getodk/central#2406](https://github.com/getodk/central/issues/2406))
+
     ## ODK Central v2026.4
 
     **Added**:
