@@ -9136,6 +9136,18 @@ describe('datasets and entities', () => {
         });
     }));
 
+    it('should return empty response if id is empty', testEntities(async (service) => {
+      const asAlice = await service.login('alice');
+
+      await asAlice.get(`/v1/projects/1/datasets/people/integrity?id=`)
+        .set('X-OpenRosa-Version', '1.0')
+        .expect(200)
+        .then(async ({ text }) => {
+          const result = await xml2js.parseStringPromise(text, { explicitArray: false });
+          result.data.entities.should.not.have.property('entity');
+        });
+    }));
+
     // We can't really say it is deleted because that will cause Collect to remove it from its end
     // and what if that entity is not created yet (it's pending submission processing) hence it will
     // kill the purpose of this API
