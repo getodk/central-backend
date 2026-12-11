@@ -483,8 +483,8 @@ describe('query module entities purge', () => {
     const purgeCount = await Entities.purge(true);
     purgeCount.should.equal(5);
 
-    // No entity IDs specified
-    await asAlice.get(`/v1/projects/1/datasets/people/integrity`)
+    // All entity IDs specified
+    await asAlice.get(`/v1/projects/1/datasets/people/integrity?id=${entityIds.join(',')}`)
       .set('X-OpenRosa-Version', '1.0')
       .expect(200)
       .then(async ({ text }) => {
