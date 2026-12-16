@@ -31,4 +31,5 @@ jobs:
     - run: make run-docker-postgres
       env:
         PG_VERSION: ${{ matrix.postgres-version }}
+    - run: node lib/bin/pg-diagnostics
     - run: make test
