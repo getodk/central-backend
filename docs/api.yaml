@@ -4758,7 +4758,7 @@ paths:
       description: |-
         This will publish your current Draft Form and make it the active Form definition (and attachments).
 
-        If your Draft `version` conflicts with an older version of the Form, you will get an error.
+        If your Draft `version` conflicts with an older version of the Form, you will get an error. You will also get an error if it is `___`, which is reserved for the blank version.
 
         If you wish for the `version` to be set on your behalf as part of the publish operation, you can provide the new version string as a querystring parameter `?version`.
 

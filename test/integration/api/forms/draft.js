@@ -1,7 +1,7 @@
 const { readFileSync } = require('node:fs');
 const appRoot = require('app-root-path');
 const should = require('should');
-const { testService } = require('../../setup');
+const { testService, testServiceFullTrx } = require('../../setup');
 const testData = require('../../../data/xml');
 const { Form } = require(appRoot + '/lib/model/frames');
 
@@ -1663,6 +1663,35 @@ describe('api: /projects/:id/forms (drafts)', () => {
                 body.code.should.equal(409.6);
                 body.details.should.eql({ xmlFormId: 'simple', version: '' });
               })))));
+
+      it('should reject if the version is reserved for the blank version', testService(async (service) => {
+        const asAlice = await service.login('alice');
+        await asAlice.post('/v1/projects/1/forms/simple/draft')
+          .send(testData.forms.simple.replace('id="simple"', 'id="simple" version="___"'))
+          .set('Content-Type', 'application/xml')
+          .expect(200);
+        const { body } = await asAlice.post('/v1/projects/1/forms/simple/draft/publish')
+          .expect(400);
+        body.code.should.equal(400.8);
+        body.details.field.should.equal('version');
+        body.details.value.should.equal('___');
+
+        // The draft is still there and can be published with another version.
+        await asAlice.post('/v1/projects/1/forms/simple/draft/publish?version=new')
+          .expect(200);
+      }));
+
+      it('should reject if the version requested on the fly is reserved', testServiceFullTrx(async (service) => {
+        const asAlice = await service.login('alice');
+        await asAlice.post('/v1/projects/1/forms/simple/draft')
+          .expect(200);
+        const { body } = await asAlice.post('/v1/projects/1/forms/simple/draft/publish?version=___')
+          .expect(400);
+        body.code.should.equal(400.8);
+        const { body: draft } = await asAlice.get('/v1/projects/1/forms/simple/draft')
+          .expect(200);
+        draft.version.should.equal('');
+      }));
 
       it('should set version on the fly if requested', testService((service) =>
         service.login('alice', (asAlice) =>
