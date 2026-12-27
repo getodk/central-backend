@@ -52,6 +52,17 @@ describe('api: /projects/:id/forms (create, read, update)', () => {
             body.details.should.eql({ field: 'formId' });
           }))));
 
+    it('should reject ?publish=true if the version is reserved for the blank version', testServiceFullTrx(async (service) => {
+      const asAlice = await service.login('alice');
+      const { body } = await asAlice.post('/v1/projects/1/forms?publish=true')
+        .send(testData.forms.simple2.replace('version="2.1"', 'version="___"'))
+        .set('Content-Type', 'application/xml')
+        .expect(400);
+      body.code.should.equal(400.8);
+      body.details.field.should.equal('version');
+      await asAlice.get('/v1/projects/1/forms/simple2').expect(404);
+    }));
+
     it('should reject if the form id already exists', testService((service) =>
       service.login('alice', (asAlice) =>
         asAlice.post('/v1/projects/1/forms')
