@@ -52,6 +52,18 @@ describe('api: /projects/:id/forms (create, read, update)', () => {
             body.details.should.eql({ field: 'formId' });
           }))));
 
+    it('should reject if a filename is used for different types of attachment', testServiceFullTrx(async (service) => {
+      const asAlice = await service.login('alice');
+      const { body } = await asAlice.post('/v1/projects/1/forms')
+        .send(testData.forms.withAttachments.replace('jr://audio/goodtwo.mp3', 'jr://audio/goodone.csv'))
+        .set('Content-Type', 'application/xml')
+        .expect(400);
+      body.code.should.equal(400.46);
+      body.message.should.equal("The form uses the file 'goodone.csv' as different types of attachment (file, audio). Please use a different filename for each type.");
+      body.details.should.eql({ name: 'goodone.csv', types: [ 'file', 'audio' ] });
+      await asAlice.get('/v1/projects/1/forms/withAttachments/draft').expect(404);
+    }));
+
     it('should reject if the form id already exists', testService((service) =>
       service.login('alice', (asAlice) =>
         asAlice.post('/v1/projects/1/forms')

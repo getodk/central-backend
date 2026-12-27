@@ -50,6 +50,20 @@ describe('api: /projects/:id/forms (drafts)', () => {
               });
             }))));
 
+      it('should reject if a filename is used for different types of attachment', testService(async (service) => {
+        const asAlice = await service.login('alice');
+        await asAlice.post('/v1/projects/1/forms?publish=true')
+          .send(testData.forms.withAttachments)
+          .set('Content-Type', 'application/xml')
+          .expect(200);
+        const { body } = await asAlice.post('/v1/projects/1/forms/withAttachments/draft')
+          .send(testData.forms.withAttachments.replace('jr://audio/goodtwo.mp3', 'jr://audio/goodone.csv'))
+          .set('Content-Type', 'application/xml')
+          .expect(400);
+        body.code.should.equal(400.46);
+        body.details.should.eql({ name: 'goodone.csv', types: [ 'file', 'audio' ] });
+      }));
+
       it('should set the draft version', testService((service) =>
         service.login('alice', (asAlice) =>
           asAlice.post('/v1/projects/1/forms/simple/draft')
