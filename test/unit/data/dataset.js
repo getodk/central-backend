@@ -218,6 +218,49 @@ describe('parsing dataset from entity block', () => {
     });
   });
 
+  describe('dataset path', () => {
+    const formWithRoot = (root) => `
+      <?xml version="1.0"?>
+      <h:html xmlns="http://www.w3.org/2002/xforms" xmlns:h="http://www.w3.org/1999/xhtml" xmlns:entities="http://www.opendatakit.org/xforms/entities">
+        <h:head>
+          <model entities:entities-version="2024.1.0">
+            <instance>
+              <${root} id="FooForm">
+                <name/>
+                <meta>
+                  <entity dataset="people" create="">
+                    <label/>
+                  </entity>
+                </meta>
+              </${root}>
+            </instance>
+            <bind nodeset="/${root}/name" type="string" entities:saveto="first_name"/>
+          </model>
+        </h:head>
+      </h:html>`;
+
+    it('should use the form root as the dataset path when the root is data', () =>
+      getDatasets(formWithRoot('data')).then((res) =>
+        res.get().datasets[0].path.should.eql('/')));
+
+    it('should use the form root as the dataset path when the root is not data', () =>
+      getDatasets(formWithRoot('visit')).then((res) =>
+        res.get().datasets[0].path.should.eql('/')));
+
+    it('should not strip a root name that merely starts with data', () =>
+      getDatasets(formWithRoot('database')).then((res) =>
+        res.get().datasets[0].path.should.eql('/')));
+
+    it('should match saveto fields to the dataset when the root is not data', async () => {
+      const xml = formWithRoot('visit');
+      const fields = await getFormFields(xml);
+      const { datasets } = (await getDatasets(xml)).get();
+      const matched = matchFieldsWithDatasets(datasets, fields);
+      matched.length.should.equal(1);
+      matched[0].fields.map((f) => f.propertyName).should.eql([ 'first_name' ]);
+    });
+  });
+
   describe('parsing entity actions', () => {
     it('should return create for a create form', async () => {
       const result = await getDatasets(testData.forms.simpleEntity);
