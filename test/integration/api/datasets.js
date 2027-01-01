@@ -752,6 +752,52 @@ describe('datasets and entities', () => {
           });
       }));
 
+      it('should create entity properties from a form with a non-data root', testService(async (service, container) => {
+        const asAlice = await service.login('alice');
+
+        // Same entity form as simpleEntity, but the root element is
+        // named "visit" instead of "data" (e.g. set via the XLSForm
+        // settings sheet). Publishing should still match the saveto
+        // fields to the dataset, and a submission should create an
+        // entity with those property values.
+        const form = testData.forms.simpleEntity
+          .replace('<data id=', '<visit id=')
+          .replace('</data>', '</visit>')
+          .replace(/\/data\//g, '/visit/');
+
+        await asAlice.post('/v1/projects/1/forms?publish=true')
+          .send(form)
+          .set('Content-Type', 'application/xml')
+          .expect(200);
+
+        await asAlice.get('/v1/projects/1/datasets/people')
+          .set('X-Extended-Metadata', 'true')
+          .expect(200)
+          .then(({ body }) => {
+            body.properties.map((p) => p.name).should.eql([ 'first_name', 'age' ]);
+          });
+
+        const instance = testData.instances.simpleEntity.one
+          .replace('<data ', '<visit ')
+          .replace('</data>', '</visit>');
+
+        await asAlice.post('/v1/projects/1/forms/simpleEntity/submissions')
+          .send(instance)
+          .set('Content-Type', 'application/xml')
+          .expect(200);
+
+        await asAlice.patch('/v1/projects/1/forms/simpleEntity/submissions/one')
+          .send({ reviewState: 'approved' })
+          .expect(200);
+
+        await exhaust(container);
+
+        const { text } = await asAlice.get('/v1/projects/1/datasets/people/entities.csv')
+          .expect(200);
+        text.should.match(/__id,label,first_name,age,/);
+        text.should.match(/Alice \(88\),Alice,88,/);
+      }));
+
       it('should not return draft datasets', testService((service) =>
         service.login('alice', (asAlice) =>
           asAlice.post('/v1/projects/1/forms')
